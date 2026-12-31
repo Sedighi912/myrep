@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سامان کالک | SamanCalc — حسابداری سامان صدیقی</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: Vazirmatn, Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.35rem; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; background: #0f172a; border: 1px solid var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, button, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); font-size: 0.95rem;
+    }
+    button { cursor: pointer; background: var(--accent); border: none; font-weight: 700; }
+    button:hover { background: var(--accent-dark); }
+    button.secondary { background: #334155; }
+    button.danger { background: var(--danger); }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row-actions button { width: auto; padding: 8px 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: right; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .stat .val { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+    .msg { padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.9rem; }
+    .msg.err { background: rgba(239,68,68,.15); border: 1px solid var(--danger); }
+    .msg.ok { background: rgba(16,185,129,.15); border: 1px solid var(--accent); }
+    .hidden { display: none; }
+    @media print { .no-print { display: none !important; } body { background: #fff; color: #000; } .card { border-color: #ccc; background: #fff; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card header">
+      <div class="brand">
+        <h1>سامان کالک | SamanCalc</h1>
+        <p>حسابداری سامان صدیقی — فقط تومان</p>
+      </div>
+      <div class="row-actions no-print">
+        <span id="cloudStatus" class="badge">در حال اتصال به Firebase...</span>
+        <button id="logoutBtn" class="secondary hidden" type="button">خروج</button>
+      </div>
+    </div>
+
+    <div id="alertBox" class="msg hidden"></div>
+
+    <!-- صفحه ورود -->
+    <div id="loginView" class="card" style="max-width: 440px; margin: 32px auto;">
+      <h2 style="margin-top:0;">ورود به حساب</h2>
+      <form id="loginForm">
+        <div style="margin-bottom:12px;">
+          <label for="loginEmail">ایمیل یا نام کاربری</label>
+          <input id="loginEmail" type="email" placeholder="ایمیل یا نام کاربری" required />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label for="loginPassword">رمز عبور</label>
+          <input id="loginPassword" type="password" placeholder="رمز عبور" required />
+        </div>
+        <button type="submit">ورود</button>
+      </form>
+    </div>
+
+    <!-- داشبورد اصلی -->
+    <div id="appView" class="hidden">
+      <div class="card">
+        <div class="header">
+          <div>
+            <strong>کاربر فعال:</strong> <span id="currentUserEmail"></span>
+            <span id="currentUserRole" class="badge"></span>
+          </div>
+          <div class="row-actions no-print">
+            <button id="exportCsvBtn" class="secondary" type="button">خروجی CSV</button>
+            <button id="exportJsonBtn" class="secondary" type="button">پشتیبان JSON</button>
+            <button id="importJsonBtn" class="secondary" type="button">بازیابی JSON</button>
+            <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            <button onclick="window.print()" class="secondary" type="button">چاپ گزارش</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <!-- ثبت مشتری -->
+        <div class="card no-print">
+          <h3 style="margin-top:0;">ثبت مشتری جدید</h3>
+          <form id="customerForm">
+            <div style="margin-bottom:10px;">
+              <label for="custName">نام و نام خانوادگی *</label>
+              <input id="custName" type="text" placeholder="مثلاً سامان صدیقی" required />
+            </div>
+            <div style="margin-bottom:10px;">
+              <label for="custPhone">شماره تلفن *</label>
+              <input id="custPhone" type="tel" placeholder="09187779903" required />
+            </div>
+            <div style="margin-bottom:12px;">
+              <label for="custBank">حساب بانکی شخصی (اختیاری)</label>
+              <input id="custBank" type="text" placeholder="شماره کارت یا شبا" />
+            </div>
+            <button type="submit">ذخیره مشتری</button>
+          </form>
+        </div>
+
+        <!-- لیست مشتریان -->
+        <div class="card">
+          <h3 style="margin-top:0;">مشتریان</h3>
+          <div id="customerList"></div>
+        </div>
+      </div>
+
+      <!-- حساب اختصاصی مشتری -->
+      <div id="customerAccountCard" class="card hidden">
+        <div class="header">
+          <div>
+            <h3 style="margin:0;">حساب مشتری: <span id="selectedCustomerName"></span></h3>
+            <small id="selectedCustomerMeta" style="color:var(--muted);"></small>
+          </div>
+          <span class="badge">تاریخ امروز (شمسی): <span id="todayShamsi"></span></span>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div>جمع کل واریزی مشتری</div>
+            <div id="customerTotal" class="val">0 تومان</div>
+          </div>
+          <div class="stat">
+            <div>جمع امروز مشتری</div>
+            <div id="customerTodayTotal" class="val">0 تومان</div>
+          </div>
+        </div>
+
+        <form id="receiptForm" class="no-print" style="margin-top:12px;">
+          <div class="grid">
+            <div>
+              <label for="receiptAmount">مبلغ واریزی (تومان) *</label>
+              <input id="receiptAmount" type="number" min="1" step="1" placeholder="مثلاً 5000000" required />
+            </div>
+            <div>
+              <label for="receiptDestOwner">به حساب چه کسی *</label>
+              <input id="receiptDestOwner" type="text" placeholder="نام صاحب حساب مقصد" required />
+            </div>
+            <div>
+              <label for="receiptBank">بانک مقصد *</label>
+              <input id="receiptBank" type="text" placeholder="مثلاً ملت، ملی، صادرات" required />
+            </div>
+            <div>
+              <label for="receiptTracking">کد پیگیری (فقط عدد) *</label>
+              <input id="receiptTracking" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="فقط عدد" required />
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <button type="submit">ثبت فیش واریزی</button>
+          </div>
+        </form>
+
+        <table>
+          <thead>
+            <tr>
+              <th>تاریخ شمسی</th>
+              <th>مبلغ (تومان)</th>
+              <th>حساب مقصد</th>
+              <th>بانک</th>
+              <th>کد پیگیری</th>
+              <th class="no-print">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="receiptsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDWkLO3sL-na6PliMP6O7J8VDH1BEjqOBA",
+      authDomain: "samancalc.firebaseapp.com",
+      projectId: "samancalc",
+      storageBucket: "samancalc.firebasestorage.app",
+      messagingSenderId: "258971104746",
+      appId: "1:258971104746:web:158cbc0de7cc2281ee6e93",
+      measurementId: "G-3DGB2G2M1V"
+    };
+
+    const ROLE_MAP = {
+      "dev@devowner.ir": "Developer (سازنده)",
+      "saman@maneger.ir": "Manager (مدیر)"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let customers = [];
+    let receipts = [];
+    let selectedCustomerId = null;
+    let unsubCustomers = null;
+    let unsubReceipts = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showAlert(text, type = "err") {
+      const box = $("alertBox");
+      box.textContent = text;
+      box.className = `msg ${type}`;
+      box.classList.remove("hidden");
+    }
+
+    function hideAlert() {
+      $("alertBox").className = "msg hidden";
+    }
+
+    function getShamsiDate(date = new Date()) {
+      return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+        year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(date);
+    }
+
+    function formatToman(num) {
+      return `${Number(num || 0).toLocaleString("fa-IR")} تومان`;
+    }
+
+    $("receiptTracking").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/[^0-9]/g, "");
+    });
+
+    $("todayShamsi").textContent = getShamsiDate();
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      if (unsubCustomers) unsubCustomers();
+      if (unsubReceipts) unsubReceipts();
+
+      if (!user) {
+        $("cloudStatus").textContent = "آماده ورود (Firebase)";
+        $("loginView").classList.remove("hidden");
+        $("appView").classList.add("hidden");
+        $("logoutBtn").classList.add("hidden");
+        return;
+      }
+
+      $("cloudStatus").textContent = "متصل به Firebase";
+      $("loginView").classList.add("hidden");
+      $("appView").classList.remove("hidden");
+      $("logoutBtn").classList.remove("hidden");
+      $("currentUserEmail").textContent = user.email;
+      $("currentUserRole").textContent = ROLE_MAP[(user.email || "").toLowerCase()] || "کاربر";
+
+      const qCustomers = query(collection(db, "customers"), orderBy("createdAt", "desc"));
+      unsubCustomers = onSnapshot(qCustomers, (snap) => {
+        customers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (!selectedCustomerId && customers[0]) selectedCustomerId = customers[0].id;
+        renderCustomers();
+        renderCustomerAccount();
+      }, (err) => showAlert(`خطای دریافت مشتریان: ${err.message}`));
+
+      const qReceipts = query(collection(db, "receipts"), orderBy("createdAt", "desc"));
+      unsubReceipts = onSnapshot(qReceipts, (snap) => {
+        receipts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        renderCustomerAccount();
+      }, (err) => showAlert(`خطای دریافت فیش‌ها: ${err.message}`));
+    });
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert();
+      const email = $("loginEmail").value.trim();
+      const pass = $("loginPassword").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        showAlert(`ورود ناموفق بود: ${err.message}`);
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+    });
+
+    $("customerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert();
+      const name = $("custName").value.trim();
+      const phone = $("custPhone").value.trim();
+      const bank = $("custBank").value.trim();
+      if (!name || !phone) return showAlert("نام و نام خانوادگی و شماره تلفن اجباری است.");
+
+      try {
+        const ref = await addDoc(collection(db, "customers"), {
+          name, phone, bank, ownerEmail: currentUser.email, createdAt: serverTimestamp()
+        });
+        selectedCustomerId = ref.id;
+        e.target.reset();
+        showAlert("مشتری با موفقیت ذخیره شد.", "ok");
+      } catch (err) {
+        showAlert(`خطا در ثبت مشتری: ${err.message}`);
+      }
+    });
+
+    function renderCustomers() {
+      const wrap = $("customerList");
+      if (!customers.length) {
+        wrap.innerHTML = "<p style='color:var(--muted)'>هنوز مشتری ثبت نشده است.</p>";
+        return;
+      }
+      wrap.innerHTML = customers.map((c) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid var(--border);gap:8px;">
+          <div>
+            <strong>${c.name}</strong><br />
+            <small style="color:var(--muted)">${c.phone}${c.bank ? " | " + c.bank : ""}</small>
+          </div>
+          <button type="button" class="secondary" style="width:auto;" onclick="window.selectCustomer('${c.id}')">
+            ${selectedCustomerId === c.id ? "انتخاب‌شده" : "باز کردن حساب"}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    window.selectCustomer = (id) => {
+      selectedCustomerId = id;
+      renderCustomers();
+      renderCustomerAccount();
+    };
+
+    $("receiptForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert();
+      if (!selectedCustomerId) return showAlert("ابتدا یک مشتری انتخاب کنید.");
+
+      const amount = Number($("receiptAmount").value);
+      const destOwner = $("receiptDestOwner").value.trim();
+      const bank = $("receiptBank").value.trim();
+      const tracking = $("receiptTracking").value.replace(/[^0-9]/g, "");
+
+      if (!amount || amount <= 0 || !tracking) {
+        return showAlert("مبلغ معتبر و کد پیگیری فقط عددی وارد کنید.");
+      }
+
+      try {
+        await addDoc(collection(db, "receipts"), {
+          customerId: selectedCustomerId,
+          shamsiDate: getShamsiDate(),
+          amount,
+          destOwner,
+          bank,
+          tracking,
+          createdBy: currentUser.email,
+          createdAt: serverTimestamp()
+        });
+        e.target.reset();
+        showAlert("فیش واریزی ثبت شد.", "ok");
+      } catch (err) {
+        showAlert(`خطا در ثبت فیش: ${err.message}`);
+      }
+    });
+
+    window.deleteReceipt = async (id) => {
+      try {
+        await deleteDoc(doc(db, "receipts", id));
+      } catch (err) {
+        showAlert(`خطا در حذف فیش: ${err.message}`);
+      }
+    };
+
+    function renderCustomerAccount() {
+      const card = $("customerAccountCard");
+      const customer = customers.find((c) => c.id === selectedCustomerId);
+      if (!customer) {
+        card.classList.add("hidden");
+        return;
+      }
+      card.classList.remove("hidden");
+      $("selectedCustomerName").textContent = customer.name;
+      $("selectedCustomerMeta").textContent = `تلفن: ${customer.phone}${customer.bank ? " | حساب: " + customer.bank : ""}`;
+
+      const custReceipts = receipts.filter((r) => r.customerId === customer.id);
+      const today = getShamsiDate();
+      const total = custReceipts.reduce((s, r) => s + Number(r.amount || 0), 0);
+      const todayTotal = custReceipts
+        .filter((r) => r.shamsiDate === today)
+        .reduce((s, r) => s + Number(r.amount || 0), 0);
+
+      $("customerTotal").textContent = formatToman(total);
+      $("customerTodayTotal").textContent = formatToman(todayTotal);
+
+      $("receiptsBody").innerHTML = custReceipts.map((r) => `
+        <tr>
+          <td>${r.shamsiDate || "-"}</td>
+          <td>${formatToman(r.amount)}</td>
+          <td>${r.destOwner || "-"}</td>
+          <td>${r.bank || "-"}</td>
+          <td>${r.tracking || "-"}</td>
+          <td class="no-print"><button class="danger" style="width:auto;padding:6px 10px;" onclick="window.deleteReceipt('${r.id}')">حذف</button></td>
+        </tr>
+      `).join("");
+    }
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      const rows = [["مشتری", "تاریخ شمسی", "مبلغ (تومان)", "حساب مقصد", "بانک", "کد پیگیری"]];
+      receipts.forEach((r) => {
+        const c = customers.find((x) => x.id === r.customerId);
+        rows.push([c?.name || "", r.shamsiDate || "", r.amount || 0, r.destOwner || "", r.bank || "", r.tracking || ""]);
+      });
+      const csv = "\uFEFF" + rows.map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "samancalc-receipts.csv";
+      a.click();
+    });
+
+    $("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ customers, receipts }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "samancalc-backup.json";
+      a.click();
+    });
+
+    $("importJsonBtn").addEventListener("click", () => $("importJsonInput").click());
+    $("importJsonInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        for (const c of (data.customers || [])) {
+          await addDoc(collection(db, "customers"), {
+            name: c.name || "", phone: c.phone || "", bank: c.bank || "", createdAt: serverTimestamp()
+          });
+        }
+        for (const r of (data.receipts || [])) {
+          await addDoc(collection(db, "receipts"), {
+            customerId: r.customerId || "",
+            shamsiDate: r.shamsiDate || getShamsiDate(),
+            amount: Number(r.amount || 0),
+            destOwner: r.destOwner || "",
+            bank: r.bank || "",
+            tracking: String(r.tracking || "").replace(/[^0-9]/g, ""),
+            createdAt: serverTimestamp()
+          });
+        }
+        showAlert("بازیابی پشتیبان JSON با موفقیت انجام شد.", "ok");
+      } catch (err) {
+        showAlert(`خطا در بازیابی JSON: ${err.message}`);
+      }
+    });
+  </script>
+</body>
+</html>
